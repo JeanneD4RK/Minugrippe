@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minugrippe</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: #14171c; color: #fff; font-family: system-ui, sans-serif; }
+  h1 { margin: 0; text-align: center; font-size: 1.5rem; }
+  .info { margin: 0; padding: 10px 16px; border-radius: 12px; background: #262c35; color: #dfe4ea; text-align: center; font-size: .95rem; line-height: 1.4; }
+  main { flex: 1; display: flex; gap: 16px; }
+  section { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .take { flex: 1; width: 100%; padding: 16px; border: 0; border-radius: 24px; color: #fff; font: inherit; cursor: pointer; touch-action: manipulation; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+  .take:active { filter: brightness(.85); }
+  .take:focus-visible, .undo:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
+  #doliprane .take { background: #1d4f91; }
+  #ibuprofene .take { background: #a03a1c; }
+  .name { font-size: clamp(2rem, 6vw, 4.5rem); font-weight: 800; }
+  .status { font-size: clamp(1.8rem, 5vw, 3.5rem); font-weight: 700; font-variant-numeric: tabular-nums; padding: 8px 20px; border-radius: 14px; }
+  .ok .status { background: #12813a; font-size: clamp(1.4rem, 4vw, 2.6rem); }
+  .last { font-size: 1.1rem; min-height: 1.4em; }
+  .undo { align-self: center; padding: 10px 16px; background: none; border: 0; color: #c3cad4; font: inherit; text-decoration: underline; cursor: pointer; }
+  .undo[hidden] { display: block; visibility: hidden; }
+  @media (orientation: portrait) { main { flex-direction: column; } }
+</style>
+</head>
+<body>
+<h1>Minugrippe</h1>
+<p class="info">🔒 Aucune donnée n'est collectée : tout est stocké localement dans votre navigateur. Une session n'est pas transférable vers un autre navigateur ou appareil.</p>
+<main>
+<!-- id conservé : il sert de clé de stockage des prises déjà enregistrées -->
+<section id="doliprane">
+  <button class="take"><span class="name">Paracétamol</span><span class="status"></span><span class="last"></span></button>
+  <button class="undo" hidden>Annuler la dernière prise</button>
+</section>
+<section id="ibuprofene">
+  <button class="take"><span class="name">Ibuprofène</span><span class="status"></span><span class="last"></span></button>
+  <button class="undo" hidden>Annuler la dernière prise</button>
+</section>
+</main>
+<script>
+const DELAY = 6 * 60 * 60 * 1000;
+const pad = n => String(n).padStart(2, '0');
+
+// Historique des prises (timestamps), une clé localStorage par médicament
+function load(id) {
+  try {
+    const v = JSON.parse(localStorage.getItem('prises-' + id));
+    return Array.isArray(v) ? v.filter(Number.isFinite) : [];
+  } catch { return []; }
+}
+const save = (id, list) => localStorage.setItem('prises-' + id, JSON.stringify(list.slice(-20)));
+
+function render(el) {
+  const last = load(el.id).at(-1);
+  const left = last === undefined ? 0 : last + DELAY - Date.now();
+  const s = Math.ceil(left / 1000);
+  el.classList.toggle('ok', left <= 0);
+  el.querySelector('.status').textContent = left <= 0 ? 'Prise autorisée'
+    : `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+  el.querySelector('.last').textContent = last === undefined ? ''
+    : 'Dernière prise : ' + new Date(last).toLocaleString('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  el.querySelector('.undo').hidden = last === undefined;
+}
+
+const sections = [...document.querySelectorAll('section')];
+const renderAll = () => sections.forEach(render);
+for (const el of sections) {
+  el.querySelector('.take').onclick = () => { save(el.id, [...load(el.id), Date.now()]); render(el); };
+  el.querySelector('.undo').onclick = () => { save(el.id, load(el.id).slice(0, -1)); render(el); };
+}
+renderAll();
+setInterval(renderAll, 1000);
+document.addEventListener('visibilitychange', renderAll);
+</script>
+</body>
+</html>
